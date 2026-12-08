@@ -13,7 +13,6 @@ outputs/tables/, so the text and the figures always agree.
 
 from __future__ import annotations
 
-import subprocess
 from datetime import date
 from pathlib import Path
 
@@ -70,17 +69,12 @@ def main() -> None:
     rho = pd.read_csv(T / "hiv_rho_by_year.csv")
     chg = pd.read_csv(T / "country_change_1990_2013.csv")
 
-    try:
-        commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    except Exception:
-        commit = ""
-
     rep = Report(
         title="Global Tuberculosis Burden, 1990–2013: An In-Depth Analysis of WHO Country Estimates",
         subtitle="Data cleaning, exploratory analysis, statistical modelling and interpretation",
         author="Eyob Mulugeta", date=date.today().isoformat(),
         links=[("◀ Interactive dashboard", "index.html"), ("Code on GitHub", REPO), ("Notebooks", f"{REPO}/tree/main/notebooks")],
-        footer=f"Built from commit <code>{commit}</code> by <code>src/build_report.py</code>. Figures are interactive: hover for values, "
+        footer="Built by <code>src/build_report.py</code> from the data in this repository. Figures are interactive: hover for values, "
                "click legend items to hide series, drag to zoom, double-click to reset.")
 
     # ------------------------------------------------------------------ summary
