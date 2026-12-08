@@ -96,4 +96,4 @@ Statistical results agree between Python (statsmodels/SciPy) and R (`sandwich`/`
 
 ## Author
 
-Eyob Mulugeta. Repository history is in [commits](../../commits/main) and pull requests.
+Jobmrtall. Repository history is in [commits](../../commits/main) and pull requests.

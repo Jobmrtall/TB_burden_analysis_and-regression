@@ -72,7 +72,7 @@ def main() -> None:
     rep = Report(
         title="Global Tuberculosis Burden, 1990–2013: An In-Depth Analysis of WHO Country Estimates",
         subtitle="Data cleaning, exploratory analysis, statistical modelling and interpretation",
-        author="Eyob Mulugeta", date=date.today().isoformat(),
+        author="Jobmrtall", date=date.today().isoformat(),
         links=[("◀ Interactive dashboard", "index.html"), ("Code on GitHub", REPO), ("Notebooks", f"{REPO}/tree/main/notebooks")],
         footer="Built by <code>src/build_report.py</code> from the data in this repository. Figures are interactive: hover for values, "
                "click legend items to hide series, drag to zoom, double-click to reset.")
