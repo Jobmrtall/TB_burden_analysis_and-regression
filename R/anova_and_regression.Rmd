@@ -1,102 +1,101 @@
 ---
-title: "ANNOVA and Regression"
-author: "Eyob_Mulugeta"
+title: "TB burden: regional comparison and trend model (R)"
+author: "Eyob Mulugeta"
 date: "`r Sys.Date()`"
 output:
-  word_document: default
-  word document: default
+  html_document:
+    toc: true
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 ```
 
-```{r}
-tb=read.csv('https://raw.githubusercontent.com/Jobmrtall/MSD/refs/heads/main/tb_renamed.csv')
+This is the R version of the main tests in `notebooks/02_statistical_analysis.ipynb`.
+It reads the processed file made by `src/tb_pipeline.py`, so run the Python
+pipeline first. Run this from the `R/` folder or the repository root.
+
+```{r packages}
+library(car)       # Levene's test
+library(sandwich)  # cluster-robust variance
+library(lmtest)    # coeftest
 ```
 
-## One-Way ANOVA
-
-We perform an ANOVA test to determine if the mean TB prevalence differs across regions.
-
-```{r anova}
-# Perform one-way ANOVA
-aov_model <- aov(TB_Prev_100k ~ Region, data = tb)
-
-# Display ANOVA summary
-summary(aov_model)
+```{r data}
+path <- if (file.exists("../data/processed/tb_clean.csv")) "../data/processed/tb_clean.csv" else "data/processed/tb_clean.csv"
+tb <- read.csv(path)
+tb$region <- factor(tb$region)
+cat(nrow(tb), "country-years,", length(unique(tb$iso3)), "countries\n")
 ```
 
-## Assumption Checks for ANOVA
+## 1. Why not ANOVA on every country-year?
 
-### 1. Normality of Residuals
+The earlier version of this file ran `aov(TB_Prev_100k ~ Region)` on all
+country-years. Each country appears up to 24 times, so the observations are
+not independent, and the p-value is far too small (pseudo-replication). The
+comparison below uses **one year (2013), so each country appears once.**
 
-We check if the residuals follow a normal distribution using the Shapiro-Wilk test and a Q-Q plot.
+## 2. Regional comparison, 2013
 
-```{r normality}
-# Check sample size and choose appropriate normality test
-res <- residuals(aov_model)
+```{r cross-section}
+d13 <- subset(tb, year == 2013)
+nrow(d13)
 
-if (length(res) >= 3 & length(res) <= 5000) {
-  shapiro.test(res)  # Shapiro-Wilk test
-} else if (length(res) > 5000) {
-  library(nortest)
-  ad.test(res)  # Anderson-Darling test for large datasets
-} else {
-  print("Sample size too small for normality test.")
-}
-
+# Assumption checks for classic ANOVA on the raw scale
+fit_raw <- aov(inc_100k ~ region, data = d13)
+shapiro.test(residuals(fit_raw))        # normality of residuals
+leveneTest(inc_100k ~ region, data = d13)  # equal variances
 ```
 
-The Shapiro-Wilk test helps determine if the residuals are normally distributed. A p-value greater than 0.05 suggests normality.
+Both assumptions fail on the raw scale: the residuals are skewed and the
+variances are unequal. So the comparison uses tests that do not need them:
 
-```{r qqplot}
-# Q-Q plot for residuals
-qqnorm(residuals(aov_model))
-qqline(residuals(aov_model), col = "red")
+```{r robust-tests}
+kruskal.test(inc_100k ~ region, data = d13)        # rank-based
+oneway.test(log_inc_100k ~ region, data = d13,      # Welch ANOVA, unequal variances
+            var.equal = FALSE)
+pairwise.wilcox.test(d13$inc_100k, d13$region, p.adjust.method = "holm", exact = FALSE)
 ```
 
-A Q-Q plot is used to visually assess normality. If the points lie along the red reference line, normality is assumed.
-
-### 2. Homogeneity of Variances
-
-We use Levene’s test to check if the variance across groups is equal.
-
-```{r homogeneity}
-library(car)  # Load the 'car' package for Levene's test
-leveneTest(TB_Prev_100k ~ Region, data = tb)
+```{r qq-log}
+fit_log <- aov(log_inc_100k ~ region, data = d13)
+qqnorm(residuals(fit_log)); qqline(residuals(fit_log), col = "red")
 ```
 
-Levene’s test assesses the equality of variances. A p-value greater than 0.05 indicates homogeneity of variance.
+On the log scale the residuals are much closer to normal.
 
-### 3. Residuals vs. Fitted Values Plot
+## 3. Within-country trend model (country fixed effects)
 
-We plot the residuals against fitted values to check for homoscedasticity.
+$\log(\text{incidence}_{ct}) = \alpha_c + \beta_r (t - 1990) + \varepsilon_{ct}$,
+with standard errors clustered by country.
 
-```{r residuals_plot}
-plot(aov_model, which = 1)
-```
-
-This plot helps assess whether residuals are randomly scattered around zero, which is an assumption of ANOVA.
-
-## Multiple Linear Regression
-
-We perform a multiple linear regression to predict TB prevalence based on multiple independent variables.
-
-```{r regression}
-# Multiple linear regression model
-multi_model <- lm(
-  TB_Prev_100k ~ Year + Region + TB_Inc_100k + 
-    TB_HIV_Inc_100k + TB_Mort_100k,
-  data = tb
+```{r fe-model}
+m <- subset(tb, inc_100k > 0)
+m$t <- m$year - 1990
+fe <- lm(log(inc_100k) ~ 0 + factor(iso3) + region:t, data = m)
+vc <- vcovCL(fe, cluster = ~ iso3)
+ct <- coeftest(fe, vcov. = vc)
+slopes <- ct[grepl(":t$", rownames(ct)), ]
+ci <- cbind(slopes[, 1] - 1.96 * slopes[, 2], slopes[, 1] + 1.96 * slopes[, 2])
+out <- data.frame(
+  annual_pct_change = round((exp(slopes[, 1]) - 1) * 100, 2),
+  ci_low  = round((exp(ci[, 1]) - 1) * 100, 2),
+  ci_high = round((exp(ci[, 2]) - 1) * 100, 2),
+  p_value = signif(slopes[, 4], 2)
 )
+rownames(out) <- sub("region(.*):t", "\\1", rownames(out))
+out
 ```
 
-The linear model includes predictors such as Year, Region, TB Incidence, HIV percentage in incident TB cases, and TB Mortality to predict TB prevalence.
+These estimates should match the Python table in
+`outputs/tables/fe_trend_annual_pct_change.csv`. The Python version uses a
+t-distribution for the intervals, so they may differ slightly in the second
+decimal place.
 
-```{r regression_summary}
-# Display summary of the regression model
-summary(multi_model)
-```
+## 4. Note on the earlier regression
 
-The summary provides estimates, standard errors, t-values, p-values, and R-squared values to evaluate model performance.
+The earlier `lm(TB_Prev_100k ~ Year + Region + TB_Inc_100k + TB_HIV_Inc_100k + TB_Mort_100k)`
+is not included. WHO calculates prevalence largely from incidence
+(prevalence ≈ incidence × average duration of disease), so a high R² from that
+model reflects how the estimates were built, not an explanation. Notebook 02
+shows this in more detail.
