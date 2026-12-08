@@ -20,7 +20,11 @@ It contains a reproducible Python pipeline, statistical analysis in Python and R
 - **Africa** had the highest incidence in 2013 (280 per 100k). It is the only region where incidence did not fall between 1990 and 2013: it rose to a peak of 345 in 2003 and then declined.
 - In the **within-country trend model** (country fixed effects, standard errors clustered by country), incidence fell by about **2–2.5% a year** in the Americas, Europe, the Western Pacific and the Eastern Mediterranean. In Africa (−0.1%/yr, 95% CI −1.1 to 0.8) and South-East Asia (−1.5%/yr, −3.0 to 0.2) the confidence intervals include zero.
 - In 2013, country incidence differed strongly between regions (Kruskal–Wallis H = 89.7, p < 10⁻¹⁷, ε² = 0.40). Countries in Africa had higher incidence than countries in every other region except South-East Asia. South-East Asia was higher than the Americas, Europe and the Eastern Mediterranean, but not significantly different from the Western Pacific after Holm adjustment (p = 0.06).
-- Countries where a larger share of TB cases are HIV-positive tend to have higher TB incidence (Spearman ρ = 0.36, n = 154). This is a country-level association, not a finding about individuals.
+- These trend estimates barely move (±0.1 percentage points) when incidence is resampled 500 times within WHO's uncertainty intervals.
+- **Concentration:** five countries (India, China, Nigeria, Pakistan, Indonesia) had 52% of new cases in 2013; India alone had 23%.
+- **Not every country improved:** 48 of 205 countries had higher incidence in 2013 than in 1990, led by southern Africa (Swaziland, Lesotho, South Africa). Ten of Europe's 15 rises were in former Soviet states.
+- **Detection and fatality:** the share of estimated cases that were notified stayed around 40% through the 1990s, then rose to 64% by 2013. South-East Asia stayed flat at 62%. Over the same period, the case fatality proxy fell from 19% to 12%.
+- **TB/HIV:** countries where a larger share of TB cases are HIV-positive tend to have higher TB incidence (Spearman ρ = 0.36 in 2013, n = 154). This link was weak in 1990 (ρ = 0.15) and became established during the 1990s. It is a country-level association, not a finding about individuals.
 
 ## Repository structure
 
@@ -36,7 +40,8 @@ src/
   style.py                              shared colours for figures and dashboard
 notebooks/
   01_cleaning_and_eda.ipynb             missing data, distributions, outliers, regional burden
-  02_statistical_analysis.ipynb         regional tests, fixed-effects trend model, sensitivity analysis
+  02_statistical_analysis.ipynb         regional tests, fixed-effects trend model, sensitivity analyses
+  03_burden_patterns.ipynb              concentration, country change, detection and fatality, TB/HIV over time
 R/
   anova_and_regression.Rmd              the same main tests in R
 outputs/
@@ -44,13 +49,22 @@ outputs/
 docs/index.html                         interactive dashboard (GitHub Pages)
 ```
 
+## Dashboard
+
+The [interactive dashboard](https://jobmrtall.github.io/TB_burden_analysis_and-regression/) has an indicator toggle (incidence, prevalence or mortality), a year slider with play, and region and country selectors. It shows:
+
+- **Burden:** KPI tiles, a world map with WHO uncertainty intervals, a top-20 ranking table, population-weighted regional trends, and a country explorer
+- **Trends:** the fixed-effects annual % change by region (with or without outliers), and case detection and case fatality over time
+- **Where and what changed:** the top-15 countries' share of cases, and the biggest rises and falls since 1990
+- **TB and HIV:** an HIV share vs incidence scatter with Spearman ρ for the selected year, and ρ by year with bootstrap CIs
+
 ## Reproduce
 
 ```bash
 pip install -r requirements.txt
 python src/tb_pipeline.py          # raw -> data/processed/
-python src/build_dashboard.py      # data/processed/ -> docs/index.html
-jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb
+jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb   # -> outputs/
+python src/build_dashboard.py      # data/processed/ + outputs/tables/ -> docs/index.html
 # optional, needs R with car, sandwich, lmtest, rmarkdown:
 Rscript -e 'rmarkdown::render("R/anova_and_regression.Rmd", output_dir="outputs/reports")'
 ```
