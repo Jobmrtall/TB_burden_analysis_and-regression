@@ -23,7 +23,7 @@ import plotly.offline as po
 PLOTLY_JS = f"https://cdn.jsdelivr.net/npm/plotly.js-dist-min@{po.get_plotlyjs_version()}/plotly.min.js"
 
 PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-TEXT, MUTED, GRID = "#191919", "#666666", "#e9e9e6"
+TEXT, MUTED, GRID = "#1d232b", "#4a5360", "#ebe6dc"
 SEQ = [[0, "#eef5fe"], [0.2, "#b6d5f8"], [0.4, "#6aabf1"], [0.6, "#2370cd"], [0.8, "#1757ac"], [1, "#0e3d7e"]]
 DIV = [[0, "#ec4647"], [0.5, "#efefef"], [1, "#257de0"]]  # red - grey - blue
 
@@ -32,10 +32,10 @@ pio.templates["report"] = go.layout.Template(layout=dict(
     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
     colorway=PALETTE, margin=dict(l=60, r=20, t=40, b=50),
     title=dict(font=dict(size=14), x=0, xanchor="left"),
-    xaxis=dict(gridcolor=GRID, zeroline=False, linecolor="#cccccc", ticks="outside", tickcolor="#cccccc"),
-    yaxis=dict(gridcolor=GRID, zeroline=False, linecolor="#cccccc"),
+    xaxis=dict(gridcolor=GRID, zeroline=False, linecolor="#cfc8bb", ticks="outside", tickcolor="#cfc8bb"),
+    yaxis=dict(gridcolor=GRID, zeroline=False, linecolor="#cfc8bb"),
     legend=dict(bgcolor="rgba(0,0,0,0)"),
-    hoverlabel=dict(bgcolor="white", font=dict(color=TEXT)),
+    hoverlabel=dict(bgcolor="#fffdf9", bordercolor="#ddd8cf", font=dict(color=TEXT)),
 ))
 pio.templates.default = "report"
 
@@ -60,9 +60,9 @@ class Section:
         self.blocks.append(("fig", figure, caption, chart_type))
         return self
 
-    def findings(self, items: list[str], title: str = "Key findings") -> "Section":
+    def findings(self, items: list[str], title: str = "Takeaways") -> "Section":
         lis = "".join(f"<li>{_inline(i)}</li>" for i in items)
-        self.blocks.append(("html", f'<div class="findings"><div class="findings-title">{html.escape(title)}</div><ul>{lis}</ul></div>'))
+        self.blocks.append(("html", f'<aside class="takeaways"><div class="tk-head">{html.escape(title)}</div><ol>{lis}</ol></aside>'))
         return self
 
     def note(self, md: str) -> "Section":
@@ -156,10 +156,17 @@ class Report:
 
     def render(self) -> str:
         toc, body, figs, n = [], [], [], 0
+        major = minor = 0
         for s in self.sections:
             sid = slug(s.title)
-            toc.append(f'<li class="lvl{s.level}"><a href="#{sid}">{html.escape(s.title)}</a></li>')
-            parts = [f'<section id="{sid}" class="lvl{s.level}"><h{s.level}>{html.escape(s.title)}</h{s.level}>']
+            if s.level == 2:
+                major += 1; minor = 0
+                num = f"{major:02d}"
+            else:
+                minor += 1
+                num = f"{major}.{minor}"
+            toc.append(f'<li class="lvl{s.level}"><a href="#{sid}"><span class="tn">{num}</span>{html.escape(s.title)}</a></li>')
+            parts = [f'<section id="{sid}" class="lvl{s.level}"><h{s.level}><span class="sn">{num}</span>{html.escape(s.title)}</h{s.level}>']
             for b in s.blocks:
                 if b[0] == "html":
                     parts.append(b[1])
@@ -170,7 +177,7 @@ class Report:
                     figs.append((fid, f.to_json()))
                     badge = f'<span class="kind">{html.escape(kind)}</span>' if kind else ""
                     parts.append(f'<figure><div id="{fid}" class="plot" style="height:{f.layout.height}px"></div>'
-                                 f'<figcaption><b>Figure {n}.</b> {badge}{_inline(cap)}</figcaption></figure>')
+                                 f'<figcaption><span class="fn">Fig. {n}</span>{badge}<span class="ct">{_inline(cap)}</span></figcaption></figure>')
             parts.append("</section>")
             body.append("".join(parts))
         fig_json = "".join(f'<script type="application/json" id="{fid}-data">{js}</script>' for fid, js in figs)
@@ -186,60 +193,82 @@ TEMPLATE = """<!DOCTYPE html>
 <title>{title}</title>
 <script src="{plotly}"></script>
 <style>
-  :root {{ --text:#191919; --muted:#666; --border:#e4e4e0; --page:#fbfbf9; --accent:#1757ac; --accent2:#008a17; }}
+  :root {{ --ink:#1d232b; --ink2:#4a5360; --rule:#ddd8cf; --paper:#f7f5f0; --card:#fffdf9; --clay:#b5532a; --clay-soft:#f6e7df; --slate:#2f4858; }}
   * {{ box-sizing: border-box; }}
   html {{ scroll-behavior: smooth; }}
-  body {{ margin:0; background:var(--page); color:var(--text); font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }}
-  header.hero {{ background:linear-gradient(120deg,#0e3d7e 0%,#1757ac 45%,#00a888 100%); color:#fff; padding:44px 24px 36px; text-align:center; }}
-  header.hero h1 {{ margin:0 auto 8px; max-width:960px; font-size:30px; line-height:1.25; }}
-  header.hero p {{ margin:4px 0; opacity:.9; }}
-  header.hero .btn {{ display:inline-block; margin:14px 6px 0; padding:7px 14px; border-radius:20px; background:rgba(255,255,255,.16);
-                      color:#fff; text-decoration:none; border:1px solid rgba(255,255,255,.35); font-size:14px; }}
-  header.hero .btn:hover {{ background:rgba(255,255,255,.28); }}
-  .layout {{ display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px; max-width:1240px; margin:0 auto; padding:28px 20px 60px; }}
-  nav.toc {{ position:sticky; top:16px; align-self:start; max-height:calc(100vh - 32px); overflow:auto; font-size:13px;
-             background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px 10px; }}
-  nav.toc .toc-title {{ font-weight:600; margin:0 6px 6px; }}
+  body {{ margin:0; background:var(--paper); color:var(--ink); font:15.5px/1.65 "Source Sans 3","Segoe UI",system-ui,-apple-system,Roboto,sans-serif; }}
+  h1, h2, .tile-v, .sn {{ font-family: Georgia,"Iowan Old Style","Palatino Linotype",Charter,serif; }}
+  .masthead {{ background:var(--card); border-top:6px solid var(--slate); border-bottom:1px solid var(--rule); }}
+  .masthead-in {{ max-width:1220px; margin:0 auto; padding:30px 24px 24px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px; align-items:end; }}
+  .eyebrow {{ font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--clay); font-weight:700; }}
+  .masthead h1 {{ margin:6px 0 8px; font-size:34px; line-height:1.18; font-weight:600; color:var(--ink); max-width:860px; }}
+  .masthead .sub {{ margin:0; color:var(--ink2); font-size:16px; }}
+  .masthead .meta {{ margin-top:10px; font-size:13px; color:var(--ink2); }}
+  .masthead .meta span + span:before {{ content:"|"; margin:0 9px; color:var(--rule); }}
+  .actions {{ display:flex; flex-direction:column; gap:8px; }}
+  .actions .btn {{ display:block; text-align:center; padding:7px 16px; border:1.5px solid var(--slate); color:var(--slate); border-radius:4px;
+                   text-decoration:none; font-size:13px; font-weight:600; background:transparent; }}
+  .actions .btn:first-child {{ background:var(--slate); color:#fff; }}
+  .actions .btn:hover {{ filter:brightness(1.15); }}
+  .layout {{ display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:36px; max-width:1220px; margin:0 auto; padding:28px 24px 60px; }}
+  nav.toc {{ order:2; position:sticky; top:18px; align-self:start; max-height:calc(100vh - 36px); overflow:auto; font-size:13px; padding-left:14px; border-left:1px solid var(--rule); }}
+  nav.toc .toc-title {{ font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink2); font-weight:700; margin-bottom:8px; }}
   nav.toc ul {{ list-style:none; margin:0; padding:0; }}
-  nav.toc a {{ display:block; color:var(--muted); text-decoration:none; padding:3px 6px; border-radius:6px; border-left:3px solid transparent; }}
-  nav.toc li.lvl3 a {{ padding-left:18px; font-size:12.5px; }}
-  nav.toc a:hover {{ color:var(--text); background:#f2f2ef; }}
-  nav.toc a.active {{ color:var(--accent); border-left-color:var(--accent); background:#eef5fe; font-weight:600; }}
-  main section {{ background:#fff; border:1px solid var(--border); border-radius:12px; padding:22px 26px; margin-bottom:18px; scroll-margin-top:12px; }}
-  main section.lvl3 {{ margin-left:0; border-left:4px solid #d7e7fb; }}
-  main h2 {{ color:var(--accent); font-size:23px; margin:0 0 10px; }}
-  main h3 {{ color:var(--accent2); font-size:18px; margin:0 0 8px; }}
-  main p {{ margin:8px 0; }}
-  figure {{ margin:16px 0 8px; }}
+  nav.toc a {{ display:flex; gap:8px; color:var(--ink2); text-decoration:none; padding:3px 0; line-height:1.35; }}
+  nav.toc .tn {{ color:#a29a8d; font-variant-numeric:tabular-nums; min-width:24px; }}
+  nav.toc li.lvl3 a {{ padding-left:14px; font-size:12.5px; }}
+  nav.toc a:hover {{ color:var(--ink); }}
+  nav.toc a.active {{ color:var(--clay); font-weight:700; }} nav.toc a.active .tn {{ color:var(--clay); }}
+  main {{ order:1; min-width:0; }}
+  main section {{ padding:6px 0 26px; margin-bottom:22px; border-bottom:1px solid var(--rule); scroll-margin-top:14px; }}
+  main section.lvl3 {{ border-bottom:1px dashed var(--rule); padding-left:0; }}
+  main h2 {{ font-size:27px; font-weight:600; margin:10px 0 12px; display:flex; align-items:baseline; gap:12px; color:var(--ink); }}
+  main h2 .sn {{ font-size:18px; color:var(--clay); font-weight:700; }}
+  main h3 {{ font-size:18px; margin:6px 0 8px; color:var(--slate); display:flex; gap:10px; align-items:baseline; }}
+  main h3 .sn {{ font-size:14px; color:var(--clay); font-family:inherit; }}
+  main p {{ margin:8px 0; max-width:78ch; }}
+  main ul {{ max-width:78ch; }}
+  figure {{ margin:18px 0 10px; background:var(--card); border:1px solid var(--rule); border-radius:6px; padding:10px 12px 8px; }}
   .plot {{ width:100%; }}
-  figcaption {{ font-size:13px; color:var(--muted); margin-top:4px; }}
-  .kind {{ display:inline-block; font-size:11px; background:#eef5fe; color:var(--accent); border-radius:10px; padding:0 8px; margin-right:6px; }}
-  .findings {{ background:#f2faf6; border-left:4px solid var(--accent2); border-radius:8px; padding:10px 16px; margin:14px 0; }}
-  .findings-title {{ font-weight:650; color:var(--accent2); margin-bottom:2px; }}
-  .findings ul {{ margin:4px 0; padding-left:20px; }}
-  .note-box {{ background:#fff8ec; border-left:4px solid #f2a600; border-radius:8px; padding:8px 16px; margin:12px 0; font-size:14px; }}
-  .tiles {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:12px 0; }}
-  .tile {{ border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:#fff; }}
-  .tile-l {{ font-size:12px; color:var(--muted); }} .tile-v {{ font-size:24px; font-weight:650; }} .tile-s {{ font-size:12px; color:var(--muted); }}
-  .table-wrap {{ overflow:auto; max-height:520px; margin:12px 0; }}
+  figcaption {{ font-size:13px; color:var(--ink2); margin-top:6px; padding-top:6px; border-top:1px solid #eee9e0; display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }}
+  .fn {{ font-weight:700; color:var(--clay); white-space:nowrap; }}
+  .kind {{ font-size:11px; border:1px solid var(--rule); color:var(--slate); border-radius:3px; padding:0 6px; text-transform:lowercase; white-space:nowrap; }}
+  .ct {{ flex:1 1 300px; }}
+  .takeaways {{ background:var(--card); border:1px solid var(--rule); border-top:3px solid var(--clay); border-radius:4px; padding:12px 18px 8px; margin:16px 0; }}
+  .tk-head {{ font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--clay); font-weight:700; }}
+  .takeaways ol {{ margin:6px 0; padding-left:22px; }}
+  .takeaways li {{ margin:3px 0; }} .takeaways li::marker {{ color:var(--clay); font-weight:700; }}
+  .note-box {{ border:1px dashed #b9b2a6; border-radius:4px; padding:8px 14px; margin:12px 0; font-size:14px; color:var(--ink2); background:transparent; }}
+  .note-box p {{ margin:4px 0; }} .note-box p:first-child:before {{ content:"Note — "; font-weight:700; color:var(--slate); }}
+  .tiles {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:0; margin:14px 0; border:1px solid var(--rule); border-radius:6px; background:var(--card); }}
+  .tile {{ padding:12px 14px; border-right:1px solid var(--rule); }} .tile:last-child {{ border-right:0; }}
+  .tile-l {{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); }}
+  .tile-v {{ font-size:28px; font-weight:600; color:var(--slate); line-height:1.25; margin-top:2px; }} .tile-s {{ font-size:12.5px; color:var(--ink2); }}
+  .table-wrap {{ overflow:auto; max-height:520px; margin:14px 0; background:var(--card); border:1px solid var(--rule); border-radius:6px; }}
   table.data {{ border-collapse:collapse; width:100%; font-size:13px; }}
-  table.data caption {{ text-align:left; color:var(--muted); font-size:13px; padding-bottom:6px; }}
-  table.data th {{ position:sticky; top:0; background:#f4f4f1; text-align:left; font-weight:600; padding:6px 8px; border-bottom:1px solid var(--border); }}
-  table.sortable th {{ cursor:pointer; }} table.sortable th:after {{ content:" ⇅"; color:#aaa; font-size:11px; }}
-  table.data td {{ padding:5px 8px; border-bottom:1px solid #f0f0ec; }}
+  table.data caption {{ text-align:left; color:var(--ink2); font-size:13px; padding:8px 10px; caption-side:top; }}
+  table.data th {{ position:sticky; top:0; background:var(--slate); color:#fff; text-align:left; font-weight:600; padding:7px 9px; }}
+  table.sortable th {{ cursor:pointer; }} table.sortable th:after {{ content:" ↕"; opacity:.6; font-size:11px; }}
+  table.data td {{ padding:5px 9px; border-bottom:1px solid #efe9df; }}
+  table.data tr:nth-child(even) td {{ background:#faf7f1; }}
   table.data td.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
-  .tsearch {{ font:inherit; padding:5px 9px; border:1px solid var(--border); border-radius:6px; margin-bottom:6px; width:260px; }}
-  code {{ background:#f2f2ef; padding:1px 5px; border-radius:4px; font-size:13px; }}
-  a {{ color:var(--accent); }}
-  footer {{ text-align:center; color:var(--muted); font-size:13px; padding:10px 20px 40px; }}
-  @media (max-width:900px) {{ .layout {{ grid-template-columns:1fr; }} nav.toc {{ position:static; max-height:none; }} }}
-  @media print {{ nav.toc, header.hero .btn {{ display:none; }} .layout {{ display:block; }} section {{ break-inside:avoid; }} }}
+  .tsearch {{ font:inherit; padding:6px 10px; border:1px solid var(--rule); border-radius:4px; margin:10px 10px 0; width:260px; background:#fff; }}
+  code {{ background:#efeae1; padding:1px 5px; border-radius:3px; font-size:13px; }}
+  a {{ color:var(--clay); }}
+  footer {{ max-width:1220px; margin:0 auto; color:var(--ink2); font-size:13px; padding:0 24px 40px; }}
+  @media (max-width:960px) {{ .layout, .masthead-in {{ grid-template-columns:1fr; }} nav.toc {{ order:0; position:static; max-height:none; border-left:0; padding-left:0; }}
+                              .actions {{ flex-direction:row; flex-wrap:wrap; }} }}
+  @media print {{ nav.toc, .actions {{ display:none; }} .layout {{ display:block; }} figure {{ break-inside:avoid; }} }}
 </style></head>
 <body>
-<header class="hero"><h1>{title}</h1><p>{subtitle}</p><p>{author} · {date} · {nfig} interactive figures</p><div>{links}</div></header>
+<header class="masthead"><div class="masthead-in">
+  <div><div class="eyebrow">Data analysis report</div><h1>{title}</h1><p class="sub">{subtitle}</p>
+    <div class="meta"><span>{author}</span><span>{date}</span><span>{nfig} interactive figures</span></div></div>
+  <div class="actions">{links}</div>
+</div></header>
 <div class="layout">
-  <nav class="toc" aria-label="Contents"><div class="toc-title">Contents</div><ul>{toc}</ul></nav>
   <main>{body}</main>
+  <nav class="toc" aria-label="Contents"><div class="toc-title">In this report</div><ul>{toc}</ul></nav>
 </div>
 <footer>{footer}</footer>
 {figs}
