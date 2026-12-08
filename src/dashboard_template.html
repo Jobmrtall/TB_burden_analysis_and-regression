@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global TB Burden Dashboard, 1990–2013</title>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f6f4;
+    --surface-1: #ffffff;
+    --border: #e4e4e0;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #ececea;
+    --accent: #257de0;
+    --seq-0: #cce3fd; --seq-1: #84b9f3; --seq-2: #338ced; --seq-3: #2370cd; --seq-4: #1757ac; --seq-5: #0e3d7e;
+    --map-none: #e8e8e4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #111111; --surface-1: #191919; --border: #2e2e2e;
+      --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a; --accent: #338ced;
+      --seq-0: #0f4a96; --seq-1: #1757ac; --seq-2: #2370cd; --seq-3: #338ced; --seq-4: #6aabf1; --seq-5: #b6d5f8;
+      --map-none: #2a2a2a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text-primary);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px; }
+  header h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--text-secondary); }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center;
+              margin: 18px 0; padding: 12px 16px; background: var(--surface-1);
+              border: 1px solid var(--border); border-radius: 10px; }
+  .controls label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--text-primary); padding: 6px 12px;
+                font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  select, input[type=range] { font: inherit; color: var(--text-primary); background: var(--surface-1); }
+  select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .year-ctl { display: flex; align-items: center; gap: 8px; }
+  .year-ctl output { font-weight: 600; min-width: 3ch; }
+  .year-ctl button { font: inherit; border: 1px solid var(--border); background: var(--surface-1);
+                     color: var(--text-primary); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .kpi .lbl { font-size: 12px; color: var(--text-secondary); }
+  .kpi .val { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .kpi .sub { font-size: 12px; color: var(--text-secondary); }
+  .grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .card h2 { font-size: 14px; margin: 0 0 2px; }
+  .card .note { font-size: 12px; color: var(--text-secondary); margin: 0 0 6px; }
+  .chart { width: 100%; height: 380px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  th { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+  .table-scroll { max-height: 380px; overflow: auto; }
+  footer { margin-top: 18px; font-size: 12px; color: var(--text-secondary); }
+  footer a { color: var(--accent); }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Global TB burden, 1990–2013</h1>
+    <p id="subtitle">WHO country-level estimates</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Filters">
+    <div>
+      <label id="ind-label">Indicator</label>
+      <div class="seg" role="group" aria-labelledby="ind-label" id="indicator">
+        <button data-k="inc_100k" aria-pressed="true">Incidence</button>
+        <button data-k="prev_100k" aria-pressed="false">Prevalence</button>
+        <button data-k="mort_100k" aria-pressed="false">Mortality (excl. HIV)</button>
+      </div>
+    </div>
+    <div>
+      <label for="year">Year</label>
+      <div class="year-ctl">
+        <input type="range" id="year" min="1990" max="2013" step="1" value="2013" aria-describedby="year-out">
+        <output id="year-out" for="year">2013</output>
+        <button id="play" aria-label="Play years 1990 to 2013">▶ Play</button>
+      </div>
+    </div>
+    <div>
+      <label for="region">Region</label>
+      <select id="region"><option value="ALL">All regions</option></select>
+    </div>
+    <div>
+      <label for="country">Country explorer</label>
+      <select id="country"></select>
+    </div>
+  </div>
+
+  <div class="kpis" aria-live="polite">
+    <div class="kpi"><div class="lbl" id="k1l"></div><div class="val" id="k1v"></div><div class="sub" id="k1s"></div></div>
+    <div class="kpi"><div class="lbl" id="k2l"></div><div class="val" id="k2v"></div><div class="sub" id="k2s"></div></div>
+    <div class="kpi"><div class="lbl" id="k3l"></div><div class="val" id="k3v"></div><div class="sub" id="k3s"></div></div>
+    <div class="kpi"><div class="lbl" id="k4l"></div><div class="val" id="k4v"></div><div class="sub" id="k4s"></div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2 id="map-title"></h2>
+      <p class="note">Colour uses a log scale because rates span three orders of magnitude. Hover for the WHO uncertainty interval. Click a country to open it in the explorer.</p>
+      <div id="map" class="chart"></div>
+    </div>
+    <div class="card">
+      <h2 id="rank-title"></h2>
+      <p class="note">Point estimate with the WHO uncertainty interval (low–high).</p>
+      <div class="table-scroll"><table id="rank"><thead><tr><th>#</th><th>Country</th><th class="num">Rate</th><th class="num">Interval</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2 id="trend-title"></h2>
+      <p class="note">Population-weighted (total cases ÷ total population), so large countries count more. The dashed line is the world total.</p>
+      <div id="trend" class="chart"></div>
+    </div>
+    <div class="card">
+      <h2 id="country-title"></h2>
+      <p class="note">Shaded band = WHO uncertainty interval. Dotted line = the country's regional rate.</p>
+      <div id="countryChart" class="chart"></div>
+    </div>
+  </div>
+
+  <footer>
+    <p><strong>Source:</strong> WHO Global TB Programme country burden estimates, 1990–2013 (an older release; WHO revises the full series each year).
+    Mortality excludes deaths among HIV-positive people. Values are modelled estimates, not counts. No values were clipped or imputed.</p>
+    <p><strong>Reproduce:</strong> <code>python src/tb_pipeline.py &amp;&amp; python src/build_dashboard.py</code>. Built <span id="built"></span> from
+    <code>data/processed/</code>. Statistical analysis: <a href="https://github.com/Jobmrtall/TB_burden_analysis_and-regression/tree/main/notebooks">notebooks</a>.</p>
+  </footer>
+</div>
+
+<script>
+const D = /*__DATA__*/null;
+
+// ---------- data access ----------
+const C = D.countries, R = D.regions, N = C.iso3.length;
+const rows = Array.from({length: N}, (_, i) => i);
+const LABEL = { inc_100k: "Incidence", prev_100k: "Prevalence", mort_100k: "Mortality (excl. HIV)" };
+const LOWER = { inc_100k: "incidence", prev_100k: "prevalence", mort_100k: "mortality (excl. HIV)" };
+const state = { k: "inc_100k", year: 2013, region: "ALL", iso: "ETH" };
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = v => v == null ? "–" : (v >= 100 ? Math.round(v).toLocaleString() : (+v).toFixed(v >= 10 ? 0 : 1));
+const fmtBig = v => v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? Math.round(v / 1e3) + " k" : Math.round(v);
+
+function regionSeries(reg, k) {
+  const xs = [], ys = [];
+  R.region.forEach((r, i) => { if (r === reg) { xs.push(R.year[i]); ys.push(R[k][i]); } });
+  return { xs, ys };
+}
+function regionValue(reg, k, y) {
+  for (let i = 0; i < R.region.length; i++) if (R.region[i] === reg && R.year[i] === y) return R[k][i];
+  return null;
+}
+function inView(i) { return C.year[i] === state.year && (state.region === "ALL" || C.region[i] === state.region); }
+
+function baseLayout(extra) {
+  return Object.assign({
+    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { family: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", size: 12, color: css("--text-primary") },
+    margin: { l: 48, r: 12, t: 8, b: 36 },
+    hoverlabel: { bgcolor: css("--surface-1"), bordercolor: css("--border"), font: { color: css("--text-primary") } },
+    xaxis: { gridcolor: css("--grid"), zeroline: false, color: css("--text-secondary"), ticklabelstandoff: 6 },
+    yaxis: { gridcolor: css("--grid"), zeroline: false, color: css("--text-secondary"), rangemode: "tozero" },
+  }, extra || {});
+}
+const CFG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
+
+// ---------- controls ----------
+function initControls() {
+  const regSel = document.getElementById("region");
+  D.regionOrder.forEach(r => regSel.add(new Option(D.regionNames[r], r)));
+  regSel.onchange = e => { state.region = e.target.value; render(); };
+
+  const seen = new Map();
+  rows.forEach(i => seen.set(C.iso3[i], C.country[i]));
+  const cSel = document.getElementById("country");
+  [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1])).forEach(([iso, name]) => cSel.add(new Option(name, iso)));
+  if (!seen.has(state.iso)) state.iso = cSel.options[0].value;
+  cSel.value = state.iso;
+  cSel.onchange = e => { state.iso = e.target.value; renderCountry(); };
+
+  document.querySelectorAll("#indicator button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("#indicator button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    state.k = b.dataset.k; render();
+  });
+
+  const yr = document.getElementById("year"), out = document.getElementById("year-out");
+  yr.oninput = e => { state.year = +e.target.value; out.textContent = state.year; render(); };
+
+  let timer = null;
+  const play = document.getElementById("play");
+  play.onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; play.textContent = "▶ Play"; return; }
+    if (state.year >= 2013) state.year = 1989;
+    play.textContent = "❚❚ Pause";
+    timer = setInterval(() => {
+      state.year += 1; yr.value = state.year; out.textContent = state.year; render();
+      if (state.year >= 2013) { clearInterval(timer); timer = null; play.textContent = "▶ Play"; }
+    }, 600);
+  };
+}
+
+// ---------- KPIs ----------
+function renderKpis() {
+  const k = state.k, y = state.year, scope = state.region === "ALL" ? "WLD" : state.region;
+  const scopeName = D.regionNames[scope];
+  const now = regionValue(scope, k, y), base = regionValue(scope, k, 1990);
+  set("k1", `${scopeName} ${LOWER[k]} per 100k, ${y}`, fmt(now), "population-weighted");
+  const ch = (now / base - 1) * 100;
+  set("k2", `Change since 1990`, (ch > 0 ? "+" : "") + ch.toFixed(0) + "%", `from ${fmt(base)} per 100k`);
+
+  let deaths = 0, cases = 0, n = 0;
+  rows.forEach(i => { if (inView(i)) { deaths += C.deaths_n[i] || 0; cases += C.inc_n[i] || 0; n++; } });
+  set("k3", `New TB cases, ${y}`, fmtBig(cases), `TB deaths (excl. HIV): ${fmtBig(deaths)}`);
+
+  let top = null;
+  rows.forEach(i => { if (inView(i) && C[k][i] != null && (!top || C[k][i] > C[k][top])) top = i; });
+  set("k4", `Highest ${LOWER[k]} (${n} countries)`, top == null ? "–" : C.country[top],
+      top == null ? "" : `${fmt(C[k][top])} per 100k`);
+}
+function set(id, l, v, s) {
+  document.getElementById(id + "l").textContent = l;
+  document.getElementById(id + "v").textContent = v;
+  document.getElementById(id + "s").textContent = s;
+}
+
+// ---------- map ----------
+function renderMap() {
+  const k = state.k, loc = [], z = [], cd = [];
+  rows.forEach(i => {
+    if (inView(i) && C[k][i] != null) {
+      loc.push(C.iso3[i]); z.push(Math.log10(C[k][i] + 1));
+      cd.push([C.country[i], fmt(C[k][i]), fmt(C[k + "_lo"][i]), fmt(C[k + "_hi"][i]), D.regionNames[C.region[i]]]);
+    }
+  });
+  const ticks = [1, 10, 100, 1000];
+  const scale = ["--seq-0", "--seq-1", "--seq-2", "--seq-3", "--seq-4", "--seq-5"].map((v, j, a) => [j / (a.length - 1), css(v)]);
+  document.getElementById("map-title").textContent = `${LABEL[k]} per 100k, ${state.year}`;
+  Plotly.react("map", [{
+    type: "choropleth", locationmode: "ISO-3", locations: loc, z: z, customdata: cd,
+    zmin: 0, zmax: Math.log10(k === "mort_100k" ? 300 : 2000),
+    colorscale: scale, marker: { line: { color: css("--surface-1"), width: 0.5 } },
+    colorbar: { tickvals: ticks.map(t => Math.log10(t + 1)), ticktext: ticks.map(String), thickness: 10, len: 0.7,
+                tickfont: { color: css("--text-secondary") }, outlinewidth: 0 },
+    hovertemplate: "<b>%{customdata[0]}</b><br>%{customdata[4]}<br>%{customdata[1]} per 100k<br>interval %{customdata[2]}–%{customdata[3]}<extra></extra>",
+  }], baseLayout({
+    margin: { l: 0, r: 0, t: 0, b: 0 },
+    geo: { projection: { type: "natural earth" }, showframe: false, showcoastlines: false,
+           showland: true, landcolor: css("--map-none"), bgcolor: "rgba(0,0,0,0)", showcountries: true,
+           countrycolor: css("--surface-1"), lataxis: { range: [-58, 85] } },
+  }), CFG);
+}
+
+// ---------- ranking table ----------
+function renderRank() {
+  const k = state.k, list = rows.filter(i => inView(i) && C[k][i] != null).sort((a, b) => C[k][b] - C[k][a]).slice(0, 20);
+  const scope = state.region === "ALL" ? "all regions" : D.regionNames[state.region];
+  document.getElementById("rank-title").textContent = `Top 20 by ${LOWER[k]}, ${state.year} (${scope})`;
+  document.querySelector("#rank tbody").innerHTML = list.map((i, j) =>
+    `<tr><td>${j + 1}</td><td><span class="swatch" style="background:${D.regionColors[C.region[i]]}"></span>${C.country[i]}</td>` +
+    `<td class="num">${fmt(C[k][i])}</td><td class="num">${fmt(C[k + "_lo"][i])}–${fmt(C[k + "_hi"][i])}</td></tr>`).join("");
+}
+
+// ---------- regional trends ----------
+function renderTrend() {
+  const k = state.k;
+  const regs = state.region === "ALL" ? D.regionOrder : [state.region];
+  const traces = regs.map(r => {
+    const s = regionSeries(r, k);
+    return { x: s.xs, y: s.ys, name: D.regionNames[r], mode: "lines", line: { color: D.regionColors[r], width: 2 },
+             hovertemplate: "%{y:.0f}<extra>" + D.regionNames[r] + "</extra>" };
+  });
+  const w = regionSeries("WLD", k);
+  traces.push({ x: w.xs, y: w.ys, name: "World", mode: "lines", line: { color: css("--text-primary"), width: 2, dash: "dash" },
+                hovertemplate: "%{y:.0f}<extra>World</extra>" });
+  document.getElementById("trend-title").textContent = `${LABEL[k]} per 100k by WHO region`;
+  Plotly.react("trend", traces, baseLayout({
+    hovermode: "x unified", legend: { orientation: "h", y: -0.15, font: { size: 11 } },
+    margin: { l: 48, r: 12, t: 8, b: 60 },
+    shapes: [{ type: "line", x0: state.year, x1: state.year, yref: "paper", y0: 0, y1: 1,
+               line: { color: css("--text-secondary"), width: 1, dash: "dot" } }],
+  }), CFG);
+}
+
+// ---------- country explorer ----------
+function renderCountry() {
+  const k = state.k, idx = rows.filter(i => C.iso3[i] === state.iso);
+  const name = C.country[idx[0]], reg = C.region[idx[0]], color = D.regionColors[reg];
+  const x = idx.map(i => C.year[i]);
+  const hex = color.replace("#", ""), rgb = [0, 2, 4].map(j => parseInt(hex.slice(j, j + 2), 16)).join(",");
+  const rs = regionSeries(reg, k);
+  document.getElementById("country-title").textContent = `${name}: ${LOWER[k]} per 100k`;
+  Plotly.react("countryChart", [
+    { x: x, y: idx.map(i => C[k + "_hi"][i]), mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false },
+    { x: x, y: idx.map(i => C[k + "_lo"][i]), mode: "lines", line: { width: 0 }, fill: "tonexty",
+      fillcolor: `rgba(${rgb},0.18)`, hoverinfo: "skip", name: "WHO interval" },
+    { x: x, y: idx.map(i => C[k][i]), mode: "lines+markers", name: name, line: { color: color, width: 2 },
+      marker: { size: 5 }, customdata: idx.map(i => [fmt(C[k + "_lo"][i]), fmt(C[k + "_hi"][i])]),
+      hovertemplate: "%{y:.0f} (interval %{customdata[0]}–%{customdata[1]})<extra>" + name + "</extra>" },
+    { x: rs.xs, y: rs.ys, mode: "lines", name: D.regionNames[reg] + " (region)",
+      line: { color: css("--text-secondary"), width: 1.5, dash: "dot" }, hovertemplate: "%{y:.0f}<extra>" + D.regionNames[reg] + "</extra>" },
+  ], baseLayout({ hovermode: "x unified", legend: { orientation: "h", y: -0.15, font: { size: 11 } },
+                  margin: { l: 48, r: 12, t: 8, b: 60 } }), CFG);
+}
+
+function render() { renderKpis(); renderMap(); renderRank(); renderTrend(); renderCountry(); }
+
+// ---------- boot ----------
+document.getElementById("subtitle").textContent =
+  `WHO country-level estimates · ${D.nCountries} countries and territories · ${D.nRows.toLocaleString()} country-years`;
+document.getElementById("built").textContent = D.built;
+initControls();
+render();
+document.getElementById("map").on("plotly_click", ev => {
+  const iso = ev.points[0].location; state.iso = iso; document.getElementById("country").value = iso; renderCountry();
+});
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body>
+</html>
