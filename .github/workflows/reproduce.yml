@@ -19,5 +19,7 @@ jobs:
         run: python src/tb_pipeline.py
       - name: Execute notebooks top to bottom
         run: jupyter nbconvert --to notebook --execute --output-dir /tmp/executed notebooks/*.ipynb
-      - name: Rebuild dashboard
-        run: python src/build_dashboard.py
+      - name: Rebuild dashboard and report
+        run: |
+          python src/build_dashboard.py
+          python src/build_report.py
