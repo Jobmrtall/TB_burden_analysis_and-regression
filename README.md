@@ -19,7 +19,7 @@ It contains a reproducible Python pipeline, statistical analysis in Python and R
 - In 2013 there were about **9.0 million new TB cases** and **1.07 million TB deaths among HIV-negative people**.
 - **Africa** had the highest incidence in 2013 (280 per 100k). It is the only region where incidence did not fall between 1990 and 2013: it rose to a peak of 345 in 2003 and then declined.
 - In the **within-country trend model** (country fixed effects, standard errors clustered by country), incidence fell by about **2–2.5% a year** in the Americas, Europe, the Western Pacific and the Eastern Mediterranean. In Africa (−0.1%/yr, 95% CI −1.1 to 0.8) and South-East Asia (−1.5%/yr, −3.0 to 0.2) the confidence intervals include zero.
-- In 2013, country incidence differed strongly between regions (Kruskal–Wallis H = 89.7, p < 10⁻¹⁷, ε² = 0.40). Countries in Africa and South-East Asia had far higher incidence than countries in every other region.
+- In 2013, country incidence differed strongly between regions (Kruskal–Wallis H = 89.7, p < 10⁻¹⁷, ε² = 0.40). Countries in Africa had higher incidence than countries in every other region except South-East Asia. South-East Asia was higher than the Americas, Europe and the Eastern Mediterranean, but not significantly different from the Western Pacific after Holm adjustment (p = 0.06).
 - Countries where a larger share of TB cases are HIV-positive tend to have higher TB incidence (Spearman ρ = 0.36, n = 154). This is a country-level association, not a finding about individuals.
 
 ## Repository structure
