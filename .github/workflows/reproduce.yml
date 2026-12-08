@@ -1,0 +1,23 @@
+name: Reproduce analysis
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run cleaning pipeline
+        run: python src/tb_pipeline.py
+      - name: Execute notebooks top to bottom
+        run: jupyter nbconvert --to notebook --execute --output-dir /tmp/executed notebooks/*.ipynb
+      - name: Rebuild dashboard
+        run: python src/build_dashboard.py
