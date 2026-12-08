@@ -1,0 +1,48 @@
+column,pct_missing
+Method to derive TBHIV estimates,100.0
+Method to derive incidence estimates,41.7
+"Estimated mortality of TB cases who are HIV-positive, per 100 000 population, low bound",37.9
+"Estimated mortality of TB cases who are HIV-positive, per 100 000 population, high bound",37.9
+"Estimated number of deaths from TB in people who are HIV-positive, high bound",37.9
+"Estimated number of deaths from TB in people who are HIV-positive, low bound",37.9
+"Estimated incidence of TB cases who are HIV-positive per 100 000 population, low bound",28.9
+"Estimated HIV in incident TB (percent), high bound",28.9
+"Estimated incidence of TB cases who are HIV-positive, high bound",28.9
+"Estimated incidence of TB cases who are HIV-positive per 100 000 population, high bound",28.9
+"Estimated HIV in incident TB (percent), low bound",28.9
+"Estimated incidence of TB cases who are HIV-positive, low bound",28.9
+Estimated incidence of TB cases who are HIV-positive,28.8
+Estimated incidence of TB cases who are HIV-positive per 100 000 population,28.8
+Estimated HIV in incident TB (percent),28.8
+"Case detection rate (all forms), percent, low bound",8.8
+"Case detection rate (all forms), percent, high bound",8.8
+"Case detection rate (all forms), percent",8.8
+"Estimated incidence (all forms) per 100 000 population, high bound",1.8
+"Estimated number of incident cases (all forms), high bound",1.8
+"Estimated number of incident cases (all forms), low bound",1.8
+"Estimated incidence (all forms) per 100 000 population, low bound",1.8
+ISO 2-character country/territory code,0.5
+"Estimated prevalence of TB (all forms) per 100 000 population, low bound",0.4
+"Estimated prevalence of TB (all forms) per 100 000 population, high bound",0.4
+"Estimated prevalence of TB (all forms), high bound",0.4
+"Estimated prevalence of TB (all forms), low bound",0.4
+ISO 3-character country/territory code,0.0
+Country or territory name,0.0
+Year,0.0
+Estimated total population number,0.0
+"Estimated mortality of TB cases (all forms, excluding HIV) per 100 000 population",0.0
+Method to derive prevalence estimates,0.0
+Estimated prevalence of TB (all forms) per 100 000 population,0.0
+Estimated prevalence of TB (all forms),0.0
+ISO numeric country/territory code,0.0
+Region,0.0
+Estimated number of incident cases (all forms),0.0
+Estimated incidence (all forms) per 100 000 population,0.0
+"Estimated mortality of TB cases (all forms, excluding HIV), per 100 000 population, high bound",0.0
+"Estimated mortality of TB cases (all forms, excluding HIV), per 100 000 population, low bound",0.0
+Estimated number of deaths from TB in people who are HIV-positive,0.0
+Method to derive mortality estimates,0.0
+"Estimated number of deaths from TB (all forms, excluding HIV), low bound",0.0
+"Estimated number of deaths from TB (all forms, excluding HIV)",0.0
+"Estimated mortality of TB cases who are HIV-positive, per 100 000 population",0.0
+"Estimated number of deaths from TB (all forms, excluding HIV), high bound",0.0

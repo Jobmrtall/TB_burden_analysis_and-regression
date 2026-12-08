@@ -1,0 +1,101 @@
+---
+title: "TB burden: regional comparison and trend model (R)"
+author: "Eyob Mulugeta"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+This is the R version of the main tests in `notebooks/02_statistical_analysis.ipynb`.
+It reads the processed file made by `src/tb_pipeline.py`, so run the Python
+pipeline first. Run this from the `R/` folder or the repository root.
+
+```{r packages}
+library(car)       # Levene's test
+library(sandwich)  # cluster-robust variance
+library(lmtest)    # coeftest
+```
+
+```{r data}
+path <- if (file.exists("../data/processed/tb_clean.csv")) "../data/processed/tb_clean.csv" else "data/processed/tb_clean.csv"
+tb <- read.csv(path)
+tb$region <- factor(tb$region)
+cat(nrow(tb), "country-years,", length(unique(tb$iso3)), "countries\n")
+```
+
+## 1. Why not ANOVA on every country-year?
+
+The earlier version of this file ran `aov(TB_Prev_100k ~ Region)` on all
+country-years. Each country appears up to 24 times, so the observations are
+not independent, and the p-value is far too small (pseudo-replication). The
+comparison below uses **one year (2013), so each country appears once.**
+
+## 2. Regional comparison, 2013
+
+```{r cross-section}
+d13 <- subset(tb, year == 2013)
+nrow(d13)
+
+# Assumption checks for classic ANOVA on the raw scale
+fit_raw <- aov(inc_100k ~ region, data = d13)
+shapiro.test(residuals(fit_raw))        # normality of residuals
+leveneTest(inc_100k ~ region, data = d13)  # equal variances
+```
+
+Both assumptions fail on the raw scale: the residuals are skewed and the
+variances are unequal. So the comparison uses tests that do not need them:
+
+```{r robust-tests}
+kruskal.test(inc_100k ~ region, data = d13)        # rank-based
+oneway.test(log_inc_100k ~ region, data = d13,      # Welch ANOVA, unequal variances
+            var.equal = FALSE)
+pairwise.wilcox.test(d13$inc_100k, d13$region, p.adjust.method = "holm", exact = FALSE)
+```
+
+```{r qq-log}
+fit_log <- aov(log_inc_100k ~ region, data = d13)
+qqnorm(residuals(fit_log)); qqline(residuals(fit_log), col = "red")
+```
+
+On the log scale the residuals are much closer to normal.
+
+## 3. Within-country trend model (country fixed effects)
+
+$\log(\text{incidence}_{ct}) = \alpha_c + \beta_r (t - 1990) + \varepsilon_{ct}$,
+with standard errors clustered by country.
+
+```{r fe-model}
+m <- subset(tb, inc_100k > 0)
+m$t <- m$year - 1990
+fe <- lm(log(inc_100k) ~ 0 + factor(iso3) + region:t, data = m)
+vc <- vcovCL(fe, cluster = ~ iso3)
+ct <- coeftest(fe, vcov. = vc)
+slopes <- ct[grepl(":t$", rownames(ct)), ]
+ci <- cbind(slopes[, 1] - 1.96 * slopes[, 2], slopes[, 1] + 1.96 * slopes[, 2])
+out <- data.frame(
+  annual_pct_change = round((exp(slopes[, 1]) - 1) * 100, 2),
+  ci_low  = round((exp(ci[, 1]) - 1) * 100, 2),
+  ci_high = round((exp(ci[, 2]) - 1) * 100, 2),
+  p_value = signif(slopes[, 4], 2)
+)
+rownames(out) <- sub("region(.*):t", "\\1", rownames(out))
+out
+```
+
+These estimates should match the Python table in
+`outputs/tables/fe_trend_annual_pct_change.csv`. The Python version uses a
+t-distribution for the intervals, so they may differ slightly in the second
+decimal place.
+
+## 4. Note on the earlier regression
+
+The earlier `lm(TB_Prev_100k ~ Year + Region + TB_Inc_100k + TB_HIV_Inc_100k + TB_Mort_100k)`
+is not included. WHO calculates prevalence largely from incidence
+(prevalence ≈ incidence × average duration of disease), so a high R² from that
+model reflects how the estimates were built, not an explanation. Notebook 02
+shows this in more detail.
