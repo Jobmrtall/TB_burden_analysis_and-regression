@@ -21,6 +21,8 @@ Design decisions (see README for the reasoning):
 * Regional rates are population-weighted (total cases / total population),
   not an unweighted mean of country rates. The unweighted mean would give
   Tuvalu the same weight as India.
+* Regional case fatality and case detection are case-weighted in the same
+  way: total deaths (or notifications) / total estimated incident cases.
 """
 
 from __future__ import annotations
@@ -74,6 +76,10 @@ RENAME = {
 
 RATE_COLS = ["prev_100k", "inc_100k", "mort_100k"]
 
+# Two country names in the WHO file were saved with a broken character encoding
+# (for example "C么te d'Ivoire"). Fix them so labels and joins with other data work.
+NAME_FIXES = {"C\u4e48te d'Ivoire": "C\u00f4te d'Ivoire", "Cura\u83bdao": "Cura\u00e7ao"}
+
 
 def load_raw(path: Path = RAW) -> pd.DataFrame:
     """Read the unchanged WHO workbook."""
@@ -102,6 +108,10 @@ def clean(raw: pd.DataFrame) -> pd.DataFrame:
         raise KeyError(f"Expected WHO columns not found: {sorted(missing_cols)}")
 
     df = raw[list(RENAME)].rename(columns=RENAME).copy()
+    df["country"] = df["country"].replace(NAME_FIXES)
+    garbled = [c for c in df["country"].unique() if any(ord(ch) > 0x2FF for ch in c)]
+    if garbled:
+        raise ValueError(f"Country names with unexpected characters: {garbled}")
     df["year"] = df["year"].astype(int)
     df["region_name"] = df["region"].map(REGION_NAMES)
 
@@ -133,6 +143,13 @@ def clean(raw: pd.DataFrame) -> pd.DataFrame:
     # (undefined where incidence is 0, so set to NaN instead of infinity)
     df["implied_duration_yrs"] = (df["prev_100k"] / df["inc_100k"]).replace([np.inf, -np.inf], np.nan)
 
+    # Case fatality ratio proxy: TB deaths among HIV-negative people per incident case (%).
+    # The numerator excludes HIV-positive deaths, but the denominator includes HIV-positive
+    # cases, so this understates total fatality where HIV is common.
+    df["cfr_pct"] = (df["mort_100k"] / df["inc_100k"] * 100).replace([np.inf, -np.inf], np.nan)
+    # Notified cases implied by the case detection rate (CDR = notifications / estimated incidence)
+    df["notified_n"] = df["cdr_pct"] / 100 * df["inc_n"]
+
     return df.sort_values(["region", "country", "year"]).reset_index(drop=True)
 
 
@@ -144,6 +161,12 @@ def region_year_rates(df: pd.DataFrame) -> pd.DataFrame:
         for rate, count in [("prev_100k", "prev_n"), ("inc_100k", "inc_n"), ("mort_100k", "deaths_n")]:
             ok = g[count].notna()
             out[rate] = g.loc[ok, count].sum() / g.loc[ok, "pop"].sum() * 1e5
+        ok = g["inc_n"].notna()
+        out["cfr_pct"] = g.loc[ok, "deaths_n"].sum() / g.loc[ok, "inc_n"].sum() * 100
+        ok = g["notified_n"].notna()
+        out["cdr_pct"] = g.loc[ok, "notified_n"].sum() / g.loc[ok, "inc_n"].sum() * 100 if ok.any() else np.nan
+        out["inc_n"] = g["inc_n"].sum()
+        out["deaths_n"] = g["deaths_n"].sum()
         out["pop"] = g["pop"].sum()
         out["n_countries"] = g["iso3"].nunique()
         return pd.Series(out)
