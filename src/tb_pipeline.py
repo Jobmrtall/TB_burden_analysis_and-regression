@@ -76,6 +76,10 @@ RENAME = {
 
 RATE_COLS = ["prev_100k", "inc_100k", "mort_100k"]
 
+# Two country names in the WHO file were saved with a broken character encoding
+# (for example "C么te d'Ivoire"). Fix them so labels and joins with other data work.
+NAME_FIXES = {"C\u4e48te d'Ivoire": "C\u00f4te d'Ivoire", "Cura\u83bdao": "Cura\u00e7ao"}
+
 
 def load_raw(path: Path = RAW) -> pd.DataFrame:
     """Read the unchanged WHO workbook."""
@@ -104,6 +108,10 @@ def clean(raw: pd.DataFrame) -> pd.DataFrame:
         raise KeyError(f"Expected WHO columns not found: {sorted(missing_cols)}")
 
     df = raw[list(RENAME)].rename(columns=RENAME).copy()
+    df["country"] = df["country"].replace(NAME_FIXES)
+    garbled = [c for c in df["country"].unique() if any(ord(ch) > 0x2FF for ch in c)]
+    if garbled:
+        raise ValueError(f"Country names with unexpected characters: {garbled}")
     df["year"] = df["year"].astype(int)
     df["region_name"] = df["region"].map(REGION_NAMES)
 
